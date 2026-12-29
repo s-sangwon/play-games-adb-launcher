@@ -1,2 +1,7 @@
+﻿# Per-user Google Play Games developer flags and keys
 dev_flags.bin
 phenotype_encryption_key
+*.db
+*.bak
+*.tmp
+

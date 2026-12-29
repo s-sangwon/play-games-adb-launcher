@@ -1,33 +1,38 @@
 # Google Play Games ADB Launcher
 
-A small Windows launcher that starts the Google Play Games service with the developer flags already configured on the current PC, then connects ADB to the local Google Play Games emulator at `127.0.0.1:6520`.
+Launch Google Play Games for PC with ADB enabled, then connect the included ADB client to its local emulator.
 
 ## Requirements
 
-- Google Play Games for PC installed.
-- Developer mode configured on this PC, with `dev_flags.bin` available at `%LOCALAPPDATA%\Google\Play Games Tools\dev_flags.bin`.
-- The supplied `adb.exe` included in this repository beside the BAT.
-
-The launcher does not create developer flags or include Google Play Games files. Each user must configure their own installation and flags.
+- Windows PowerShell 5.1 (included with Windows)
+- Google Play Games for PC installed
+- The Google Play Games service files and `store.db` available on this PC
 
 ## Use
 
-1. Download both `Start-Play-Games-ADB.bat` and `adb.exe` from this repository into the same folder. The BAT will use the included local ADB first.
-2. Double-click the BAT. It finds Google Play Games under `%ProgramFiles%\Google\Play Games\current` by default.
-3. If Google Play Games is installed elsewhere, set `GPG_ROOT` to the folder that contains `service\Service.exe` and `emulator\adb.exe`, then run the BAT. Example from Command Prompt:
+1. Download the repository files together, keeping the `scripts` folder beside `Start-Play-Games-ADB.bat`.
+2. Double-click `Start-Play-Games-ADB.bat`.
 
-   ```bat
-   set "GPG_ROOT=E:\Apps\Google Play Games\current"
-   Start-Play-Games-ADB.bat
-   ```
+On each PC, the launcher closes Google Play Games processes from that installation, backs up `store.db` once as `store.db.bak`, enables ADB in the local settings, creates or reuses that Windows user's encryption key, writes a matching `dev_flags.bin`, starts the service, and connects ADB to `127.0.0.1:6520`. Save any active game first because setup closes Google Play Games before changing its database.
 
-The script waits up to 90 seconds for the emulator's ADB port, then runs `adb connect 127.0.0.1:6520` and prints the connected devices.
+The generated files stay under the current Windows user's `%LOCALAPPDATA%`. They are machine specific and are not included in this repository. The setup script does not need administrator rights because it only updates per-user data and files in the Google Play Games installation are read-only inputs.
 
-## Troubleshooting
+## Different install folder
 
-- If the script reports missing developer flags, configure developer mode on that computer first. The flags file is per-user and is intentionally not included in this repository.
-- If `adb.exe` is missing, download it from this repository into the same folder as the BAT.
-- If the service path differs, set `GPG_ROOT` as shown above.
+The default installation path is `%ProgramFiles%\Google\Play Games\current`. If Google Play Games is installed elsewhere, set `GPG_ROOT` to the `current` folder before starting the BAT. For example:
+
+```bat
+set "GPG_ROOT=E:\Apps\Google\Play Games\current"
+Start-Play-Games-ADB.bat
+```
+
+The included `adb.exe` is used automatically. To use another compatible ADB build, place it beside the BAT; that copy takes priority.
+
+## Notes
+
+- `store.db.bak` is created only if it does not already exist. Keep it if you may want to restore the original settings.
+- Google Play Games updates can change private DLL APIs or database formats. If setup reports a missing type, method, table, or column after an update, the script may need an update for that version.
+- Do not commit `dev_flags.bin`, `phenotype_encryption_key`, `store.db`, or `store.db.bak`. These are ignored by Git.
 
 ## License
 
