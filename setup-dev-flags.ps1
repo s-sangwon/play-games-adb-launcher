@@ -20,6 +20,7 @@ $storeDbPath = Join-Path $env:LOCALAPPDATA 'Google\Play Games\store.db'
 $toolsDir = Join-Path $env:LOCALAPPDATA 'Google\Play Games Tools'
 $keyPath = Join-Path $toolsDir 'phenotype_encryption_key'
 $flagsPath = Join-Path $toolsDir 'dev_flags.bin'
+$emulatorDir = Join-Path (Split-Path -Parent $serviceDir) 'emulator'
 
 if (-not (Test-Path -LiteralPath $serviceExe -PathType Leaf)) {
     throw "Google Play Games Service.exe was not found: $serviceExe"
@@ -27,13 +28,12 @@ if (-not (Test-Path -LiteralPath $serviceExe -PathType Leaf)) {
 if (-not (Test-Path -LiteralPath $storeDbPath -PathType Leaf)) {
     throw "Google Play Games store.db was not found: $storeDbPath"
 }
-
 New-Item -ItemType Directory -Path $toolsDir -Force | Out-Null
 
 # The runtime must be closed before editing its database. Stop only processes
 # whose executable path is inside this Google Play Games installation.
 $installRoot = [System.IO.Path]::GetFullPath((Split-Path -Parent (Split-Path -Parent $serviceDir))).TrimEnd('\') + '\'
-Write-Host '[1/4] Closing Google Play Games processes...' -ForegroundColor Cyan
+Write-Host '[1/3] Closing Google Play Games processes...' -ForegroundColor Cyan
 try {
     Get-CimInstance Win32_Process -ErrorAction Stop |
         Where-Object {
@@ -56,7 +56,7 @@ if (-not (Test-Path -LiteralPath $backupPath)) {
 
 $oldPath = $env:PATH
 $oldCurrentDir = [System.IO.Directory]::GetCurrentDirectory()
-$env:PATH = "$serviceDir;$env:PATH"
+$env:PATH = "$serviceDir;$emulatorDir;$env:PATH"
 Push-Location -LiteralPath $serviceDir
 $resolveHandler = [System.ResolveEventHandler]{
     param($sender, $eventArgs)
@@ -69,9 +69,10 @@ $resolveHandler = [System.ResolveEventHandler]{
 }
 [System.AppDomain]::CurrentDomain.add_AssemblyResolve($resolveHandler)
 $connection = $null
+$recorderLogger = $null
 
 try {
-    Write-Host '[2/4] Enabling ADB in store.db...' -ForegroundColor Cyan
+    Write-Host '[2/3] Enabling ADB in store.db...' -ForegroundColor Cyan
     $sqliteAssembly = [System.Reflection.Assembly]::LoadFrom((Join-Path $serviceDir 'System.Data.SQLite.dll'))
     $protobufAssembly = [System.Reflection.Assembly]::LoadFrom((Join-Path $serviceDir 'Google.Protobuf.dll'))
     $ipcAssembly = [System.Reflection.Assembly]::LoadFrom((Join-Path $serviceDir 'Ipc.Protos.dll'))
@@ -138,37 +139,56 @@ try {
     }
     Write-Host "  AdbEnabled: $beforeAdb -> True" -ForegroundColor Green
 
-    Write-Host '[3/4] Creating this PC''s developer flags...' -ForegroundColor Cyan
+    Write-Host '[3/3] Creating phenotype override file...' -ForegroundColor Cyan
     $encryptionAssembly = [System.Reflection.Assembly]::LoadFrom((Join-Path $serviceDir 'Encryption.dll'))
-    $boringType = Get-RequiredType $encryptionAssembly 'Google.Play.Games.Encryption.BoringSslInterop'
     $managerType = Get-RequiredType $encryptionAssembly 'Google.Play.Games.Encryption.EncryptionManager'
-    $boring = [System.Activator]::CreateInstance($boringType)
-    $manager = [System.Activator]::CreateInstance($managerType, @($boring))
-    [byte[]]$keyBytes = $null
-    if (Test-Path -LiteralPath $keyPath -PathType Leaf) {
-        $loaded = $manager.LoadEncryptionKey($keyPath, [ref]$keyBytes)
-        if (-not $loaded) { throw "Could not load the existing phenotype encryption key: $keyPath" }
-    } else {
-        $keyBytes = $manager.GenerateNewEncryptionKey($keyPath)
-        if (-not (Test-Path -LiteralPath $keyPath -PathType Leaf)) {
-            throw 'Google Play Games did not create the phenotype encryption key.'
-        }
+    $descriptorType = Get-RequiredType $encryptionAssembly 'Google.Play.Games.Encryption.EncryptionManager+ReadErrorDescriptor'
+    $serviceUtilAssembly = [System.Reflection.Assembly]::LoadFrom((Join-Path $serviceDir 'ServiceUtil.dll'))
+    $metricsAssembly = [System.Reflection.Assembly]::LoadFrom((Join-Path $serviceDir 'Metrics.dll'))
+    $wrapperType = Get-RequiredType $serviceUtilAssembly 'Google.Play.Games.Service.Util.EncryptionManagerWrapper'
+    $metricsInteropType = Get-RequiredType $metricsAssembly 'Google.Play.Games.Metrics.MetricsRecorderInterop'
+    $recorderLoggerType = Get-RequiredType $metricsAssembly 'Google.Play.Games.Metrics.RecorderLoggerImpl'
+    $descriptor = [System.Enum]::ToObject($descriptorType, 4)
+    $metricsInterop = [System.Activator]::CreateInstance($metricsInteropType)
+    $loggerCtor = $recorderLoggerType.GetConstructors([System.Reflection.BindingFlags]'Public,NonPublic,Instance') |
+        Select-Object -First 1
+    if ($null -eq $loggerCtor) { throw 'RecorderLoggerImpl constructor was not found.' }
+    $loggerArgs = [System.Array]::CreateInstance([object], 1)
+    $loggerArgs.SetValue($metricsInterop, 0)
+    $recorderLogger = $loggerCtor.Invoke($loggerArgs)
+    $wrapperCtor = $wrapperType.GetConstructors([System.Reflection.BindingFlags]'Public,NonPublic,Instance') |
+        Where-Object { $_.GetParameters().Count -eq 4 } |
+        Select-Object -First 1
+    if ($null -eq $wrapperCtor) { throw 'EncryptionManagerWrapper constructor was not found.' }
+    $wrapperArgs = [System.Array]::CreateInstance([object], 4)
+    $wrapperArgs.SetValue($toolsDir, 0)
+    $wrapperArgs.SetValue('phenotype_encryption_key', 1)
+    $wrapperArgs.SetValue($descriptor, 2)
+    $wrapperArgs.SetValue($recorderLogger, 3)
+    $wrapper = $wrapperCtor.Invoke($wrapperArgs)
+    $wrapper.Initialize()
+    if (-not (Test-Path -LiteralPath $keyPath -PathType Leaf)) {
+        throw "EncryptionManagerWrapper did not create the phenotype encryption key: $keyPath"
     }
-    $manager.Initialize()
-    $plainText = '{"developerModeFeature.enableDevmodeSideloading":true}'
-    [byte[]]$plainBytes = [System.Text.Encoding]::UTF8.GetBytes($plainText)
-    [byte[]]$encrypted = $manager.Encrypt($plainBytes)
-    if ($null -eq $encrypted -or $encrypted.Length -eq 0) { throw 'Encryption.dll returned an empty flags payload.' }
-    [byte[]]$roundTripBytes = $manager.Decrypt($encrypted)
-    $roundTrip = [System.Text.Encoding]::UTF8.GetString($roundTripBytes)
-    if ($roundTrip -ne $plainText) { throw 'Encryption round-trip verification failed.' }
-    $tempFlags = "$flagsPath.tmp"
-    [System.IO.File]::WriteAllBytes($tempFlags, $encrypted)
-    Move-Item -LiteralPath $tempFlags -Destination $flagsPath -Force
-    Write-Host "  Created: $flagsPath" -ForegroundColor Green
 
-    Write-Host '[4/4] Setup complete.' -ForegroundColor Cyan
+    $json = '{"ForcedFlags":{"developerModeFeature":{"enableDevmodeSideloading":true}},"ForcedExperimentTags":[],"EnvironmentVariableOverrides":{}}'
+    [byte[]]$plainBytes = [System.Text.Encoding]::UTF8.GetBytes($json)
+    [byte[]]$encryptedBytes = $wrapper.Encrypt($plainBytes)
+    if ($null -eq $encryptedBytes -or $encryptedBytes.Length -eq 0) {
+        throw 'EncryptionManagerWrapper returned an empty phenotype override payload.'
+    }
+    [byte[]]$roundTripBytes = $wrapper.Decrypt($encryptedBytes)
+    $roundTrip = [System.Text.Encoding]::UTF8.GetString($roundTripBytes)
+    if ($roundTrip -ne $json) { throw 'Phenotype override encryption round-trip verification failed.' }
+
+    $tempFlags = "$flagsPath.tmp"
+    [System.IO.File]::WriteAllBytes($tempFlags, $encryptedBytes)
+    Move-Item -LiteralPath $tempFlags -Destination $flagsPath -Force
+    Write-Host "  Created: $flagsPath ($($encryptedBytes.Length) bytes)" -ForegroundColor Green
 } finally {
+    if ($null -ne $recorderLogger) {
+        try { $recorderLogger.Dispose() } catch { }
+    }
     if ($null -ne $connection) { $connection.Close() }
     if ($null -ne $sqliteAssembly) {
         $sqliteConnectionType = $sqliteAssembly.GetType('System.Data.SQLite.SQLiteConnection', $false)
