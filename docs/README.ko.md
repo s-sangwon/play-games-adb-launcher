@@ -15,7 +15,7 @@ Google Play Games PC의 Android 에뮬레이터에 ADB를 연결하는 도구입
 3. Windows 사용자 계정 컨트롤(UAC) 창이 뜨면 **예**를 선택합니다.
 4. 포함된 `adb.exe`로 기존 ADB 연결을 정리하고 설정을 적용한 뒤, 에뮬레이터가 준비되면 `127.0.0.1:6520`에 연결합니다.
 
-BAT는 압축 파일에 포함된 `adb.exe`를 사용해 연결합니다. 이후 매크로 프로그램은 ADB를 통해 연결된 에뮬레이터 기기를 사용할 수 있습니다. ADB는 게임 하나가 아니라 에뮬레이터에 연결되므로, 다른 게임을 실행해도 같은 기기를 대상으로 명령을 보낼 수 있습니다.
+BAT는 압축 파일에 포함된 `adb.exe`로 에뮬레이터에 연결합니다. 매크로 프로그램에서도 압축을 푼 폴더 안의 동일한 `adb.exe` 파일 경로를 지정해야 합니다. 다른 ADB 실행 파일을 선택하지 말고, 기기 주소는 `127.0.0.1:6520`을 사용하세요. ADB는 특정 게임이 아니라 에뮬레이터에 연결되므로 Google Play Games에서 다른 게임을 실행해도 같은 기기 연결을 사용할 수 있습니다.
 
 ## 연결 확인
 
@@ -60,3 +60,7 @@ Start-Process '.\Start-Google-Play-Games-ADB.bat'
 ## 라이선스
 
 도구 소스 코드는 저장소의 MIT `LICENSE`를 따릅니다. 포함된 ADB 실행 파일은 이 프로젝트에 제공된 파일입니다. 다른 곳에 재배포할 때는 Android SDK Platform-Tools의 라이선스도 확인하세요.
+
+## 문의 및 문제 제보
+
+질문이나 문제가 있으면 [GitHub Issues](https://github.com/s-sangwon/play-games-adb-launcher/issues)에 등록해 주세요.

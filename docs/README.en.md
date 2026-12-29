@@ -15,7 +15,7 @@ This tool connects ADB to the Android emulator used by Google Play Games on PC.
 3. Select **Yes** in the Windows User Account Control (UAC) prompt.
 4. The included `adb.exe` clears the previous ADB connection, applies the settings, waits for the emulator, and connects to `127.0.0.1:6520`.
 
-The BAT uses the `adb.exe` included in the release ZIP. Your macro tool can then use the connected emulator through its ADB client. ADB connects to the emulator rather than a specific game, so you can launch another game in Google Play Games and keep using the same device connection.
+The BAT uses the `adb.exe` included in the release ZIP to connect to the emulator. Configure your macro tool to use that same `adb.exe` from the extracted launcher folder; do not select a different ADB executable. In the macro tool, select the extracted folder `adb.exe` path and use device `127.0.0.1:6520`. ADB connects to the emulator rather than a specific game, so the same connection works when you launch another game in Google Play Games.
 
 ## Verify the connection
 
@@ -60,3 +60,7 @@ The tool creates Google Play Games settings, `dev_flags.bin`, and `phenotype_enc
 ## License
 
 The launcher source is covered by the repository's MIT `LICENSE`. The included ADB executable is the file provided for this project. Check the Android SDK Platform-Tools license before redistributing it elsewhere.
+
+## Questions and issues
+
+If you have a question or run into a problem, please open a [GitHub issue](https://github.com/s-sangwon/play-games-adb-launcher/issues).
