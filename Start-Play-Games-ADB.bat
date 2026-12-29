@@ -9,7 +9,7 @@ set "SERVICE=%GPG_ROOT%\service\Service.exe"
 set "FLAGS=%LOCALAPPDATA%\Google\Play Games Tools\dev_flags.bin"
 set "ADB=%GPG_ROOT%\emulator\adb.exe"
 set "DEVICE=127.0.0.1:6520"
-set "SETUP=%~dp0scripts\setup-dev-flags.ps1"
+set "SETUP=%~dp0setup-dev-flags.ps1"
 
 rem Prefer an adb.exe placed beside this script for portable/custom setups.
 if exist "%~dp0adb.exe" set "ADB=%~dp0adb.exe"

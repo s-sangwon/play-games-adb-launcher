@@ -10,7 +10,7 @@ Launch Google Play Games for PC with ADB enabled, then connect the included ADB 
 
 ## Use
 
-1. Download the repository files together, keeping the `scripts` folder beside `Start-Play-Games-ADB.bat`.
+1. Download the repository files together, keeping `setup-dev-flags.ps1` beside `Start-Play-Games-ADB.bat`.
 2. Double-click `Start-Play-Games-ADB.bat`.
 
 On each PC, the launcher closes Google Play Games processes from that installation, backs up `store.db` once as `store.db.bak`, enables ADB in the local settings, creates or reuses that Windows user's encryption key, writes a matching `dev_flags.bin`, starts the service, and connects ADB to `127.0.0.1:6520`. Save any active game first because setup closes Google Play Games before changing its database.
