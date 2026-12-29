@@ -13,7 +13,7 @@ Launch Google Play Games on PC and connect ADB to its emulator with one click.
 2. Run `Start-Google-Play-Games-ADB.bat`.
 3. Approve the Windows UAC prompt.
 
-The launcher enables ADB in the local Google Play Games settings, prepares this PC's developer flags, starts Google Play Games, and uses the included `adb.exe` to connect to `127.0.0.1:6520`. Macro tools can then use the connected emulator through their ADB client.
+The launcher uses the included `adb.exe` to connect to `127.0.0.1:6520`. Configure your macro tool to use that same `adb.exe` from the extracted folder and select `127.0.0.1:6520` as the device. See the guides in `docs/` for setup details.
 
 ## Files
 
@@ -25,3 +25,7 @@ The launcher enables ADB in the local Google Play Games settings, prepares this 
 ## License
 
 Launcher source is MIT licensed. See [LICENSE](LICENSE). The included ADB binary is distributed as provided for this project; see the upstream Android SDK Platform-Tools license before redistributing it elsewhere.
+
+## Questions and issues
+
+For questions or problem reports, please open a [GitHub issue](https://github.com/s-sangwon/play-games-adb-launcher/issues).
